@@ -1,5 +1,6 @@
 # Session — `claude-switchboard` — 2026-11-20 09:32 EST — cornillon-laptop
 <!-- session: 484a3ef2-262d-41fb-9cd3-47a13b649ae9 -->
+Models: claude-opus-5-5 (2026-11-20 EST)
 
 **Lane:** diagnosis only; no code changed.
 

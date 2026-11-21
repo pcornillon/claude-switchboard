@@ -1,5 +1,6 @@
 # SESSIONS/2026-10-27_1632_EDT_cornillon-laptop.md — `claude-switchboard`
 <!-- session: 1d3f7245-f102-471a-a6a1-e86c3bb97903 -->
+Models: claude-opus-5-5 (2026-10-27 EDT)
 
 **Lane:** the background-work dot's colour. Files: `desktop_dashboard.lua`, `README.md`,
 `INSTALL.md`, the spine files.
