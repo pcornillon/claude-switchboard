@@ -248,7 +248,157 @@ Updating the session log notes, rebuilding it, then committing and pushing only 
 
 _[Bash: cd ~/Git_Repos/claude-switchboard; CONFIG=~/Git_Repos/claude-config; "$CONFIG/session-t…]_
 
+_[Bash: cd ~/Git_Repos/claude-switchboard; f=SESSIONS/2026-12-03_1129_EST_cornillon-laptop.md; …]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; git add claude-dashboard-state.sh ISSUE_ANALYSES/Pyt…]_
+
+_[Bash: cd ~/Git_Repos/claude-config; git add hooks/claude-dashboard-state.sh LOG.md && git com…]_
+
+#### Findings
+
+**I found the cause of the gray dot, and the panel is not at fault.** I caught it live at 12:34 EST. The state file for session `1456076b` in `opendap-dataset-catalog` read:
+
+```
+"state":"waiting", "repo":"POSTER_1_IN025_registry_and_catalog", "message":"Claude needs your permission"
+```
+
+The hook takes the repo name from whatever folder the session's shell is in at that moment. Your poster session had `cd`'d into **DOCS/POSTER_1_IN025_registry_and_catalog**, so it filed its `waiting` under that subfolder's name. The panel keys the line on `opendap-dataset-catalog`, the name in the Terminal title, so nothing matched and the dot stayed gray. This matches what you saw: the poster work runs in that subfolder, so it's always the permission prompts that go gray. The trace looked healthy all along because it records states, not repo names.
+
+**The fix is deployed.** The hook now names the repo from the folder the session was started in, which Claude Code passes to hooks as `CLAUDE_PROJECT_DIR`. If that is missing, it walks up to the enclosing git repo. The `cwd` field still records where the shell actually is. I added three cases to the hook's test suite, and all tests pass. The live copy in **claude-config/hooks/** is identical to this repo's copy.
+
+**Not yet seen working live.** Session `1456076b` is still sitting at your permission prompt, so its state file still has the old name. The hook only runs on the session's next event, so the dot stays gray for this one prompt. Once you answer it, the next prompt should go red. I'm also relying on memory of the documentation that Claude Code sets `CLAUDE_PROJECT_DIR` for hooks; I haven't seen it on this machine. The walk-up fallback gives the right answer in this case either way.
+
+**The permission prompts themselves are unchanged.** They come from your `Bash(mv *)` ask rule, as reported earlier.
+
+#### DECISIONS
+- **Recorded as D100**, titled "The hook names the session's project, not the folder its shell has `cd`'d into". It rules out keying on the shell's current folder.
+- **Changed the deployed hook in `claude-config` without asking first.** It is a bug fix, and it can be undone with git.
+- **Committed and pushed:**
+  - `claude-switchboard` `062076b`: the hook, the test suite, **DECISIONS.md**, **CLAUDE.md** (its "D1–D90" count changed to "D1–D100" in two places), **LOG.md** and the session log.
+  - `claude-config` `7fbc824`: the hook and a **LOG.md** line pointing to this repo's session log.
+- **Left alone:** an uncommitted change to **global/settings.json** in `claude-config`. It isn't mine, so I didn't commit it.
+- **Not updated:** **STATUS.md**. Nothing is in flight except confirming the fix on your next prompt.
+
+RESPONSE COMPLETE
+
 ### Notes
 
 - Caught live: session `1456076b` state file read `"repo":"POSTER_1_IN025_registry_and_catalog"` with `waiting`, because its shell had `cd`'d into that subfolder; the panel's line is keyed `opendap-dataset-catalog`, so the dot stayed gray. Recorded as D100.
 - Fix deployed to `claude-config/hooks/claude-dashboard-state.sh`; hook test suite passes with three new cases. That `CLAUDE_PROJECT_DIR` is set for hooks is not yet observed.
+
+## P3 · 2026-12-03 12:38 EST · why a build step needs permission
+
+### Prompt
+
+> Here is what it's asking me: 
+>
+> <pasted_content id="fe03">
+> ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>  Bash command
+>  Fix the ESGF count, point the build at v7, build it and crop the changed areas
+> ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+>  │ cd /Users/petercornillon/Git_Repos/opendap-dataset-catalog/DOCS/POSTER_1_IN025_registry_and_catalog; sed -i '' 's/"lists its 22 data servers.", 8),/"lists its 21 data servers.", 8),/; s|else HERE / "POSTER_1_IN025_v6.pptx"|else HERE / "POSTER_1_IN025_v7.pptx"|; s|      OUT  defaults to POSTER_1_IN025_v6.pptx (Peter hand-edited v4 and v5 on 2026-12-03; never write either;|      OUT  defaults to POSTER_1_IN025_v7.pptx (v4, v5 and v6 may hold Peter'"'"'s hand edits; never write them;|' build_poster.py; grep -n 'its 21 data\|POSTER_1_IN025_v7' build_poster.py; ../../.venv/bin/python build_poster.py 2>&1 | tail -1 && qlmanage -t -s 2400 -o . POSTER_1_IN025_v7.pptx >/dev/null 2>&1 && mv POSTER_1_IN025_v7.pptx.png POSTER_1_IN025_v7_preview.png && ../../.venv/bin/python -c "
+>  │ from PIL import Image; im=Image.open('POSTER_1_IN025_v7_preview.png'); w,h=im.size; sp='/private/tmp/claude-502/-Users-petercornillon-Git-Repos-opendap-dataset-catalog/1456076b-0e7e-4364-aa7c-e2c192e1d299/scratchpad/p57/'
+>  │ im.crop((int(w*0.66),int(h*0.42),w,int(h*0.82))).save(sp+'axes.png'); im.crop((0,int(h*0.47),int(w*0.34),int(h*0.55))).save(sp+'m1.png')"
+> ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+>  Rule Bash(mv *) from user settings overrides auto mode.
+>  /permissions to let auto mode decide
+>
+>  Do you want to proceed?
+>  ❯ 1. Yes
+>    2. Yes, and don’t ask again for: cd *
+>    3. No
+>
+> </pasted_content id="fe03">
+>
+>  It's not clear to me why it needs permission to "Fix the ESGF count, point the build at v7, build it and crop the changed areas"
+
+### Response
+
+Checking whether the dot is red this time, and whether your plain-English permission hook ran on this prompt.
+
+_[Bash: date '+%H:%M:%S'; cat ~/.hammerspoon/claude_state/1456076b*.json; echo; python3 -c " im…]_
+
+_[Bash: cd /private/tmp/claude-502/s/768894338376/scratchpad; mkdir -p pp; cat > pp/cmd.txt <<'…]_
+
+The hook printed nothing for this command. Narrowing down which part of the command makes it go quiet.
+
+_[Bash: cd /private/tmp/claude-502/s/768894338376/scratchpad/pp; H=~/Git_Repos/claude-config/ho…]_
+
+#### Findings
+
+**Why it asks: there's a `mv` buried in the command, fourth in a chain of eight steps.** The command reaches it like this:
+
+```
+… build_poster.py … && qlmanage … && mv POSTER_1_IN025_v7.pptx.png POSTER_1_IN025_v7_preview.png && …
+```
+
+Quick Look writes its preview as **POSTER_1_IN025_v7.pptx.png**, and the session renames it to **POSTER_1_IN025_v7_preview.png**. That rename is harmless, but your `Bash(mv *)` rule asks on any `mv`, so the whole chain stops. The one-line description ("Fix the ESGF count, point the build at v7…") describes the chain's purpose and never mentions the rename. That is exactly the kind of description your global **CLAUDE.md** rules out, under "Permission prompts in plain English": "Put the step that needs approval in a command of its own".
+
+**Your backstop didn't fire either, and that is a bug in shipped code.** **claude-config/hooks/claude-plain-permission.sh** is supposed to add a sentence like "RENAME … to …" plus "Saying Yes also runs N other steps". I ran it on this exact command and it printed nothing. Cut-down tests show why: it goes silent whenever a double-quoted string spans more than one line, as the `python -c "…"` at the end does. It handles a plain `mv`, a chained `mv`, and the `'"'"'` quoting trick correctly. Any session that ends a chain with a multi-line `python -c` has been showing you these prompts with no explanation.
+
+The same tests turned up a smaller error in that hook. In the chained case it wrote "RENAME /x/a.png … to b.png", resolving the source into the `cd` folder but leaving the destination bare.
+
+**What to press now:** 1 ("Yes"). It only renames a preview image. Don't choose 2: allowing `cd *` adds nothing, because `Bash` is already allowed, and the `mv` rule would still ask.
+
+**The dot:** this is still the prompt from 12:33:30. Session `1456076b` hasn't fired a hook since then, so it's still filed under the old name and gray. Answering it triggers the fixed hook, so its next prompt should be red.
+
+#### DECISIONS
+- **No changes to `claude-plain-permission.sh` yet.** It belongs to `claude-config` (Task #46), and your global rules are what the poster session broke, so it's your call.
+
+**ASK #1:** Shall I fix **claude-plain-permission.sh** in `claude-config` so a quoted string spanning several lines no longer silences it, and fix the bare destination path while I'm there? I'd add both cases to a test and commit there.
+
+**ASK #2:** Do you want the poster build to stop needing `mv` at all? If I tell the session in `opendap-dataset-catalog` to write the preview under its final name, its rebuild loop stops asking. That means editing its **build_poster.py** workflow, which is outside this repo's lane.
+
+RESPONSE COMPLETE
+
+## P4 · 2026-12-03 12:43 EST · fix plain-permission hook; poster prompt
+
+### Prompt
+
+> Ask 1: Yes.
+> Ask 2: Give me the prompt, which I can give to opendap-dataset-catalog.
+
+### Response
+
+Reading the hook's line splitter, where the multi-line string goes wrong.
+
+_[Bash: cd ~/Git_Repos/claude-config; git status --short; sed -n 1,54p hooks/claude-plain-permi…]_
+
+_[Read: /Users/petercornillon/Git_Repos/claude-config/hooks/claude-plain-permission.sh]_
+
+_[Bash: cd ~/Git_Repos/claude-config; grep -rl 'plain-permission' . --include='*.py' --include=…]_
+
+No test suite exists. Making the fix: a line whose quote is still open is joined with the following lines before it is split into steps.
+
+_[Edit: /Users/petercornillon/Git_Repos/claude-config/hooks/claude-plain-permission.sh]_
+
+_[Bash: cd ~/Git_Repos/claude-config; ls ISSUE_ANALYSES 2>/dev/null; ls ISSUE_ANALYSES/Python 2…]_
+
+Writing a small test suite for the hook in `claude-config`, including the real poster command.
+
+_[Write: /Users/petercornillon/Git_Repos/claude-config/ISSUE_ANALYSES/Python/test_claude_plain_p…]_
+
+_[Bash: cd ~/Git_Repos/claude-config; python3 ISSUE_ANALYSES/Python/test_claude_plain_permissio…]_
+
+The hook is right there ("RENAME the file poster/…"); my test's expected text left out "the file". Correcting the test.
+
+_[Bash: cd ~/Git_Repos/claude-config; sed -i '' 's|"RENAME poster/v7.pptx.png" in why|"RENAME t…]_
+
+The real prompt now gets its sentence. One cosmetic problem: the multi-line `python -c` step breaks onto a second line in the list. Collapsing newlines in that step summary.
+
+_[Edit: /Users/petercornillon/Git_Repos/claude-config/hooks/claude-plain-permission.sh]_
+
+_[Bash: cd ~/Git_Repos/claude-config; python3 ISSUE_ANALYSES/Python/test_claude_plain_permissio…]_
+
+All tests pass. Logging the fix in both repos, then committing and pushing.
+
+_[Bash: cd ~/Git_Repos/claude-config; printf '%s\n' "- ★ **P281 (P4)** [\`1129_cornillon-laptop…]_
+
+The session log and `LOG.md` are missing your 12:38 prompt (P3). Adding it before rebuilding the log.
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; j=$(ls ~/.claude/projects/-Users-petercornillon-Git-…]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; python3 - <<'EOF' p='LOG.md'; s=open(p).read() old=s…]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; f=SESSIONS/2026-12-03_1129_EST_cornillon-laptop.md; …]_
