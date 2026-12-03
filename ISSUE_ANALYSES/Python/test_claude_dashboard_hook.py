@@ -42,8 +42,11 @@ class Sandbox:
         os.makedirs(os.path.join(self.home, ".hammerspoon"), exist_ok=True)
         self.state = os.path.join(self.home, ".hammerspoon", "claude_state")
 
-    def run(self, state, payload=None, term="Apple_Terminal", raw=None):
+    def run(self, state, payload=None, term="Apple_Terminal", raw=None, project=None):
         env = dict(os.environ, HOME=self.home, PATH=CLEAN_PATH, TERM_PROGRAM=term)
+        env.pop("CLAUDE_PROJECT_DIR", None)        # the outer session's must not leak in
+        if project is not None:
+            env["CLAUDE_PROJECT_DIR"] = project
         data = raw if raw is not None else json.dumps(payload or {}).encode()
         argv = [HOOK] if state is None else [HOOK, state]
         return subprocess.run(argv, input=data, capture_output=True, env=env)
@@ -71,6 +74,23 @@ def main():
         check("state and repo", d["state"] == "working" and d["repo"] == "my_repo")
         check("TERM_PROGRAM recorded (D81)", d["term"] == "Apple_Terminal")
         check("session id inside the file", d["sid"] == "abc-123")
+
+        print("\n== a session that has cd'd into a subfolder (D100) ==")
+        repo = os.path.join(sb.home, "Git_Repos", "the-repo")
+        sub = os.path.join(repo, "DOCS", "POSTER_sub")
+        os.makedirs(sub)
+        os.makedirs(os.path.join(repo, ".git"))
+        sb.run("waiting", {"session_id": "sub-1", "cwd": sub, "message": ""}, project=repo + "/")
+        d = sb.read("sub-1")
+        check("CLAUDE_PROJECT_DIR names the repo", d["repo"] == "the-repo", repr(d["repo"]))
+        check("cwd still records where the shell is", d["cwd"] == sub, repr(d["cwd"]))
+        sb.run("waiting", {"session_id": "sub-2", "cwd": sub, "message": ""})
+        d = sb.read("sub-2")
+        check("without it, walk up to the .git", d["repo"] == "the-repo", repr(d["repo"]))
+        plain = os.path.join(sb.home, "not-a-repo", "deeper")
+        os.makedirs(plain)
+        sb.run("working", {"session_id": "sub-3", "cwd": plain, "message": ""})
+        check("no repo anywhere -> the cwd's own name", sb.read("sub-3")["repo"] == "deeper")
 
         print("\n== hostile strings ==")
         cwd = "/Users/x/Git_Repos/Peter's \"repo\" \\ back"

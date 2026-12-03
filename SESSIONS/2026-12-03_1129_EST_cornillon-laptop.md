@@ -156,7 +156,7 @@ JOB RUNNING IN BACKGROUND — WILL REPORT WHEN IT FINISHES
 - Permission prompt traced to the deliberate `Bash(mv *)` ask rule in `claude-config/global/settings.json`; auto mode cannot override an ask rule.
 - Session `1456076b` (pid 22986, Terminal window 35921) verified on Desktop 3 (space 13). Hook trace shows `waiting` written 11:11:04, 11:26:10, 11:27:11; code reading says the claude dot should have been red then. Gray not reproduced; a 45-minute recorder was started to catch the next prompt.
 
-## ⚙ Background event · 2026-12-03 12:17 EST · btrf71seo toolu_01J4q4BjrDBauipZs3R1a5HB /private/tmp/claude
+## ⚙ Background event · 2026-12-03 12:17 EST · recorder finished, nothing captured
 
 ### Trigger
 
@@ -167,3 +167,88 @@ _No prompt: the harness woke the session when a background job exited._
 Reading the recorder's log and listing the panel photos it took.
 
 _[Bash: cd /private/tmp/claude-502/s/768894338376/scratchpad/watch; cat log.txt; ls]_
+
+The session in Desktop 3 sat idle the whole time, so there's nothing to compare. Rebuilding the session log, then committing it.
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; CONFIG=$(dirname "$(dirname "$(readlink ~/.claude/co…]_
+
+#### Findings
+
+The recorder found nothing. From 11:32 to 12:17 EST, the session in Desktop 3 (session `1456076b` in `opendap-dataset-catalog`) stayed idle the whole time: title glyph `✳`, hook state `done`. No permission prompt came up, so there was nothing to compare the panel against.
+
+So the gray dot is still unexplained, and my earlier reading stands. During your 11:26 and 11:27 EST prompts, the hook set the state to `waiting` correctly. The panel's code should have drawn the dot red then, or yellow if the window title still showed a spinner. Nothing in the code draws gray in that case.
+
+I haven't changed any code.
+
+#### DECISIONS
+- **Committed and pushed** **LOG.md** and **SESSIONS/2026-12-03_1129_EST_cornillon-laptop.md** to `main` on GitHub as `a2b3ef5`. Nothing else changed.
+- **I didn't restart the recorder unprompted.** A recorder left running for hours would mostly log idle time.
+
+**ASK #1:** Next time a session in Desktop 3 sits at a permission prompt and its dot is gray, tell me while the prompt is still on screen. I can read the panel's inputs live in about a minute, which is more reliable than another recorder. If you'd rather I run the recorder again for a set period, say for how long.
+
+RESPONSE COMPLETE
+
+## P2 · 2026-12-03 12:34 EST · gray dot caught live; hook fixed
+
+### Prompt
+
+> Look at it now; it's in Desktop 1 on the built-in retina display
+
+### Response
+
+Reading live: which session window is on the built-in display's Desktop 1, its title, its hook file, and a photo of the panel.
+
+_[Bash: date '+%H:%M:%S %Z'; osascript -e 'tell application "Terminal" set out to "" repeat wit…]_
+
+_[Bash: hs -c ' local out = {} local ok, l = pcall(hs.spaces.spacesForScreen, hs.screen.primary…]_
+
+Window 35921, session `1456076b`, is now on the built-in display's Desktop 1 (space 1109) and has been `waiting` since 12:33:30. Looking at the panel photo and that session's state file.
+
+_[Bash: cat ~/.hammerspoon/claude_state/1456076b*.json; date +%s]_
+
+_[Read: /private/tmp/claude-502/s/768894338376/scratchpad/panel2.png]_
+
+Found it: the hook file names the repo `POSTER_1_IN025_registry_and_catalog`, not `opendap-dataset-catalog`. Reading how the hook derives the repo name.
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; grep -n 'repo=\|repo="\|basename\|CLAUDE_PROJECT_DIR…]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; sed -n 186,196p claude-dashboard-state.sh; echo ...;…]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; grep -n 'def \|subprocess\|env\b\|env=' ISSUE_ANALYS…]_
+
+_[Read: /Users/petercornillon/Git_Repos/claude-switchboard/ISSUE_ANALYSES/Python/test_claude_da…]_
+
+_[Edit: /Users/petercornillon/Git_Repos/claude-switchboard/claude-dashboard-state.sh]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; sed -i '' 's| repo_name="$(basename "$cwd")"| repo_n…]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; grep -n -F 'json_esc "$repo"' claude-dashboard-state…]_
+
+Adding test cases for a session that has `cd`'d into a subfolder, with and without `CLAUDE_PROJECT_DIR`, and making the sandbox clear that variable so the outer environment can't leak in.
+
+_[Bash: cd ~/Git_Repos/claude-switchboard/ISSUE_ANALYSES/Python; python3 - <<'EOF' p='test_clau…]_
+
+All tests pass. Checking that the deployed copy in `claude-config` still matches the old version and has no uncommitted edits before I overwrite it.
+
+_[Bash: cd ~/Git_Repos/claude-config; git status --short hooks/claude-dashboard-state.sh; git -…]_
+
+_[Bash: cp ~/Git_Repos/claude-switchboard/claude-dashboard-state.sh ~/Git_Repos/claude-config/h…]_
+
+Deployed. Checking whether session `1456076b` has fired a hook since, so its file now carries the right repo name.
+
+_[Bash: date '+%H:%M:%S'; cat ~/.hammerspoon/claude_state/1456076b*.json; tail -3 ~/.hammerspoo…]_
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; tail -20 DECISIONS.md; echo ====; tail -4 ~/Git_Repo…]_
+
+`claude-config` has an uncommitted change to **global/settings.json** that isn't mine, so I'll commit only the hook file there. Writing D100.
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; cat >> DECISIONS.md <<'EOF' ### D100. The hook names…]_
+
+Updating the session log notes, rebuilding it, then committing and pushing only the files I touched, in both repos.
+
+_[Bash: cd ~/Git_Repos/claude-switchboard; CONFIG=~/Git_Repos/claude-config; "$CONFIG/session-t…]_
+
+### Notes
+
+- Caught live: session `1456076b` state file read `"repo":"POSTER_1_IN025_registry_and_catalog"` with `waiting`, because its shell had `cd`'d into that subfolder; the panel's line is keyed `opendap-dataset-catalog`, so the dot stayed gray. Recorded as D100.
+- Fix deployed to `claude-config/hooks/claude-dashboard-state.sh`; hook test suite passes with three new cases. That `CLAUDE_PROJECT_DIR` is set for hooks is not yet observed.

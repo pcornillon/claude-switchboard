@@ -1726,3 +1726,26 @@ change tense to stand alone.
 - **Live tension:** neither cause is confirmed. If (2) were common, a missed release would
   also leave the panel following the pointer (`dragTap` listens to `mouseMoved`), and
   that has not been reported. The trace file grows without a bound, at one line per click.
+
+### D100. The hook names the session's project, not the folder its shell has `cd`'d into
+- **Decision:** `claude-dashboard-state.sh` takes the `repo` it writes from
+  `CLAUDE_PROJECT_DIR`, the folder the session was started in. When that is unset, it walks
+  up from the payload's `cwd` to the nearest folder holding a `.git`, and failing that uses
+  the `cwd`'s own name as before. The `cwd` field still records where the shell actually is.
+- **Why:** the payload's `cwd` follows every `cd` the session's Bash tool makes. On
+  2026-12-03 session `1456076b` in `opendap-dataset-catalog` had `cd`'d into
+  `DOCS/POSTER_1_IN025_registry_and_catalog`, so its state file read
+  `"repo":"POSTER_1_IN025_registry_and_catalog"`. The panel keys a session's line on the
+  project in its Terminal title (`opendap-dataset-catalog`), so the `waiting` matched
+  nothing and the claude dot stayed gray through every permission prompt (verified live at
+  12:34 EST, state file and panel photo both read). The trace looked healthy throughout,
+  because it records states, not repo names. This rules out matching on the shell's `cwd`.
+  The walk-up fallback is pure shell, so it adds no dependency (D80).
+- **Where:** `claude-dashboard-state.sh` (the `proj`/`repo` block after the payload read;
+  `alert_raise` and the state-file write both use `$repo`), deployed to
+  `claude-config/hooks/`; `ISSUE_ANALYSES/Python/test_claude_dashboard_hook.py`, section
+  "a session that has cd'd into a subfolder".
+- **Live tension:** that Claude Code sets `CLAUDE_PROJECT_DIR` for hooks is recalled from
+  its documentation, not yet observed on this machine. The walk-up covers the usual case
+  either way. A session started in a subfolder of a repo would differ, because its title
+  shows the subfolder while the walk-up names the repo, but only when the variable is unset.
